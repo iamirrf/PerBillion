@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-const origin = 'https://perbillion-705825363504.us-central1.run.app'
+const origin = 'https://perbillion.com'
 const pages = {
   learn: {
     title: 'Investing Academy · PerBillion',
