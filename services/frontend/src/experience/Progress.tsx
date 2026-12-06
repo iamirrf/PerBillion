@@ -63,7 +63,7 @@ export default function Progress() {
         : `This is the next unfinished concept in your current path.`;
   async function shareProgress() {
     const text = `I’ve verified ${mastered.length} of ${lessons.length} investing lessons with PerBillion.`;
-    const url = `${location.origin}/learn`;
+    const url = "https://perbillion.com/learn";
     try {
       if (navigator.share) await navigator.share({ title: "My PerBillion learning progress", text, url });
       else {
