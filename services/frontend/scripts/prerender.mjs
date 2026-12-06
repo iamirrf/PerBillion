@@ -60,7 +60,7 @@ const dist = resolve('dist')
 const shell = await readFile(resolve(dist, 'index.html'), 'utf8')
 for (const [route, page] of Object.entries(pages)) {
   const canonical = `${origin}/${route}`
-  const fallback = `<main style="max-width:1000px;margin:15vh auto;padding:24px;font-family:Arial,sans-serif"><p>PERBILLION</p><h1 style="font-size:64px;line-height:1">${page.heading}</h1><p style="font-size:20px;max-width:640px">${page.copy}</p></main>`
+  const fallback = `<main style="max-width:1000px;margin:15vh auto;padding:24px;font-family:'DM Sans',Arial,sans-serif;color:#f4f1e9"><p>PERBILLION</p><h1 style="font-family:'Manrope','DM Sans',Arial,sans-serif;font-size:clamp(40px,9vw,64px);line-height:1">${page.heading}</h1><p style="font-size:20px;max-width:640px">${page.copy}</p></main>`
   const html = shell
     .replace(/<title>.*?<\/title>/, `<title>${page.title}</title>`)
     .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${page.description}" />`)
