@@ -254,7 +254,7 @@ function RouteEffects() {
         ? [lesson.title, lesson.description]
         : map[pathname] || fallback,
       title = `${name} · PerBillion`,
-      canonical = new URL(pathname, location.origin).href;
+      canonical = `https://perbillion.com${pathname}`;
     document.title = title;
     document
       .querySelector('meta[name="description"]')
