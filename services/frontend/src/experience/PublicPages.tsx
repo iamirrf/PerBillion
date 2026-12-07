@@ -22,7 +22,7 @@ function Footer() {
         Education, simulated practice, and transparent research for curious
         investors.
       </p>
-      <nav>
+      <nav aria-label="Footer">
         <Link to="/about">About</Link>
         <Link to="/privacy">Privacy</Link>
         <Link to="/terms">Terms</Link>
