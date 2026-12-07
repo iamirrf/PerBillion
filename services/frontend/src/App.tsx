@@ -59,7 +59,7 @@ class ErrorBoundary extends Component<
   }
   render() {
     return this.state.failed ? (
-      <main className="recovery">
+      <main className="recovery" role="alert">
         <h1>Let’s get you back.</h1>
         <p>Your account data is safe. Reload to reconnect.</p>
         <button className="button primary" onClick={() => location.reload()}>
