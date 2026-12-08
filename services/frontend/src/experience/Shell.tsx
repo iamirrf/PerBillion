@@ -90,7 +90,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     <a className="skip-link" href="#main-content">Skip to content</a>
     <aside ref={mobileDialog} className={mobile ? 'app-sidebar open' : 'app-sidebar'} role={mobile ? 'dialog' : undefined} aria-modal={mobile || undefined} aria-label={mobile ? 'Workspace navigation' : undefined}>
       <Link to="/" className="app-brand"><Brand /></Link>
-      <nav>{navigation.map(([to, icon, label]) =>
+      <nav aria-label="Workspace navigation">{navigation.map(([to, icon, label]) =>
         <NavLink end={to === '/app'} to={to} key={to}><Icon name={icon} /><span>{label}</span></NavLink>
       )}</nav>
       <div className="sidebar-grow"><span>ACADEMY MEMBERSHIP</span><p>Learn the idea.<br />Practice the decision.</p><NavLink to="/app/billing">Membership & billing</NavLink></div>
