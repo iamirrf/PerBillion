@@ -112,7 +112,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     {search && <div className="search-overlay" onMouseDown={event => { if (event.currentTarget === event.target) { setSearch(false); searchTrigger.current?.focus() } }}>
       <section ref={dialog} role="dialog" aria-modal="true" aria-labelledby="lesson-search-title" onKeyDown={trapFocus}>
         <h2 id="lesson-search-title" className="sr-only">Search lessons</h2>
-        <div><Icon name="search" /><input ref={input} value={query} onChange={event => setQuery(event.target.value)} placeholder="Search risk, portfolios, models…" /><button onClick={() => { setSearch(false); searchTrigger.current?.focus() }} aria-label="Close search"><Icon name="close" /></button></div>
+        <div><Icon name="search" /><input ref={input} value={query} onChange={event => setQuery(event.target.value)} placeholder="Search risk, portfolios, models…" aria-label="Search lessons" /><button onClick={() => { setSearch(false); searchTrigger.current?.focus() }} aria-label="Close search"><Icon name="close" /></button></div>
         {results.map(lesson => <Link key={lesson.id} to={`/app/learn/${lesson.id}`}><span>{lesson.title}<small>{lesson.duration} min · {lesson.track}</small></span><Icon name="arrow" /></Link>)}
         {!results.length && <p className="search-empty">No lesson matches “{query}”. Try a broader concept.</p>}
         <footer><button onClick={() => void signOut()}>Sign out</button></footer>
