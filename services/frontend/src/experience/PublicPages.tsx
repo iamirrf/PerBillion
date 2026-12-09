@@ -204,7 +204,7 @@ export function PublicLesson() {
     <div className="public-site public-inner">
       <Header />
       <main className="preview-reader">
-        <nav>
+        <nav aria-label="Back to learning paths">
           <Link to="/learn">← All learning paths</Link>
           <span>FREE PREVIEW · {lesson.duration} MIN</span>
         </nav>
