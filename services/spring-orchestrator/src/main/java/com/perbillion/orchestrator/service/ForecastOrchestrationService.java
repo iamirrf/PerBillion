@@ -207,6 +207,14 @@ public class ForecastOrchestrationService {
         Forecast forecast = forecastRepository.findById(forecastId)
             .orElseThrow(() -> new RuntimeException("Forecast not found: " + forecastId));
 
+        if (mlResponse == null) {
+            forecast.setStatus("failed");
+            forecast.setErrorMessage("ML engine returned no response. Please try again.");
+            forecast.setCompletedAt(Instant.now());
+            forecastRepository.save(forecast);
+            return;
+        }
+
         Map<String, Object> sanitizedResponse = sanitizeForMongo(mlResponse);
 
         Object statusObj = sanitizedResponse.get("status");
