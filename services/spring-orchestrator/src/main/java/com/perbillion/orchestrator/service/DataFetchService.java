@@ -117,7 +117,13 @@ public class DataFetchService {
      * @return true if ticker is valid and exists
      */
     public boolean validateTicker(String ticker) {
-        if (ticker == null || !ticker.matches("^[A-Z]{1,5}$")) {
+        if (ticker == null) {
+            return false;
+        }
+        // Match the fetch path, which uppercases first: lowercase input is
+        // valid, and class shares carry a dot or dash suffix (BRK.B, BF-A).
+        String symbol = ticker.trim().toUpperCase(Locale.ROOT);
+        if (!symbol.matches("^[A-Z]{1,5}([.-][A-Z]{1,2})?$")) {
             return false;
         }
 
@@ -128,7 +134,7 @@ public class DataFetchService {
                 .uri(uriBuilder -> uriBuilder
                     .path("/query")
                     .queryParam("function", "GLOBAL_QUOTE")
-                    .queryParam("symbol", ticker)
+                    .queryParam("symbol", symbol)
                     .queryParam("apikey", alphaVantageApiKey)
                     .build())
                 .retrieve()
