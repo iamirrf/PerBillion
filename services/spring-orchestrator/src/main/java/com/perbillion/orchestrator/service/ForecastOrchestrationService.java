@@ -23,6 +23,21 @@ import java.util.concurrent.TimeUnit;
 import jakarta.annotation.PreDestroy;
 import jakarta.annotation.PostConstruct;
 
+/**
+ * Runs the full life of a forecast, from the first saved record to the finished result.
+ *
+ * <p>The flow is deliberately split in two. {@link #createForecast} saves a pending
+ * forecast and returns right away, while the heavy work happens later in
+ * {@link #processForecast}: load the weekly series, save a snapshot of exactly what
+ * was used, call the ML engine, then store its answer. Callers poll
+ * {@link #getForecast} to watch the status move from pending to running to the
+ * final state the ML engine reports, or to failed when any step breaks.
+ *
+ * <p>Capacity is small on purpose. One bounded worker thread and a short queue
+ * (both tunable by environment, see below) keep a burst of requests from
+ * overwhelming the ML engine, and a full queue fails the new forecast fast with
+ * a clear retry message instead of letting it wait forever.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -31,6 +46,12 @@ public class ForecastOrchestrationService {
     private final ForecastRepository forecastRepository;
     private final WebClient mlEngineClient;
     private final DataFetchService dataFetchService;
+    // Bounded on purpose: AbortPolicy makes a full queue throw, and
+    // processForecastAsync turns that throw into a failed forecast with a
+    // retry message, rather than queueing work with no end in sight.
+    // FORECAST_WORKERS sets both the core and maximum size, so the pool
+    // never grows past the configured count, and FORECAST_QUEUE_SIZE
+    // (default 8) caps how many forecasts may wait their turn.
     private final ExecutorService forecastExecutor = new ThreadPoolExecutor(
         envInt("FORECAST_WORKERS", 1),
         envInt("FORECAST_WORKERS", 1),
@@ -45,6 +66,13 @@ public class ForecastOrchestrationService {
         new ThreadPoolExecutor.AbortPolicy()
     );
 
+    /**
+     * Reads a positive integer setting from the environment.
+     *
+     * <p>A missing, unparsable, or non positive value quietly falls back to
+     * {@code fallback} (values are clamped to at least 1), so a typo in
+     * configuration can never size a pool or a timeout to zero.
+     */
     private static int envInt(String name, int fallback) {
         try {
             return Math.max(1, Integer.parseInt(System.getenv().getOrDefault(name, String.valueOf(fallback))));
@@ -53,6 +81,14 @@ public class ForecastOrchestrationService {
         }
     }
 
+    /**
+     * Marks forecasts that were left pending or running by a previous run as failed.
+     *
+     * <p>Only forecasts older than the stale cutoff count (180 seconds by
+     * default, set by FORECAST_STALE_AFTER_SECONDS). A younger forecast may
+     * still belong to a live worker in another instance, so it is left alone.
+     * Recovered forecasts point the user at the saved snapshot for a retry.
+     */
     @PostConstruct
     void recoverInterruptedForecasts() {
         Instant cutoff = Instant.now().minusSeconds(envInt("FORECAST_STALE_AFTER_SECONDS", 180));
@@ -68,6 +104,18 @@ public class ForecastOrchestrationService {
         }
     }
 
+    /**
+     * Saves a new pending forecast and kicks off its processing.
+     *
+     * <p>The request metadata records what was actually asked for, including
+     * whether the caller supplied its own data, because the saved record is
+     * the only place that context survives once processing goes async.
+     * Normally this returns the pending response at once. When
+     * FORECAST_SYNCHRONOUS is true it processes inline and returns the
+     * finished forecast instead, because request based Cloud Run only
+     * allocates CPU while a request is active, so background work there
+     * could be starved before it ever finishes.
+     */
     public ForecastResponse createForecast(ForecastRequest request) {
         // Create forecast document
         Forecast forecast = new Forecast();
@@ -98,6 +146,9 @@ public class ForecastOrchestrationService {
         return mapToResponse(forecast);
     }
 
+    // The one place queue pressure becomes visible: rejection here is not
+    // a crash, it is the capacity limit doing its job, so the forecast is
+    // closed out as failed with a message the user can act on.
     private void processForecastAsync(String forecastId, ForecastRequest request) {
         try {
             forecastExecutor.execute(() -> processForecast(forecastId, request));
@@ -112,6 +163,18 @@ public class ForecastOrchestrationService {
         forecastExecutor.shutdownNow();
     }
 
+    /**
+     * Does the real work for one forecast, in a fixed order.
+     *
+     * <p>First the status moves to running. Then the series is settled:
+     * caller supplied data wins, otherwise the last two years of weekly
+     * data are fetched. The exact series is saved as a snapshot before the
+     * ML call, fingerprinted by {@link #snapshotId}, so a finished forecast
+     * can always be traced back to the data that produced it. Finally the
+     * ML engine answer is stored by {@link #updateForecastWithResults}.
+     * Any failure along the way lands in the catch block, which marks the
+     * forecast failed with the underlying message.
+     */
     private void processForecast(String forecastId, ForecastRequest request) {
             try {
                 // Update status
@@ -164,6 +227,10 @@ public class ForecastOrchestrationService {
             }
     }
 
+    // Translates the public request into the ML engine wire format. The
+    // snake case keys are the engine contract, not a style choice, and the
+    // two optional sections are sent only when the caller provided them,
+    // so the engine can tell an absent section from an empty one.
     private Map<String, Object> buildMlRequest(ForecastRequest request, List<List<Object>> data) {
         Map<String, Object> mlRequest = new HashMap<>();
         mlRequest.put("ticker", request.getTicker());
@@ -202,6 +269,16 @@ public class ForecastOrchestrationService {
         forecastRepository.save(forecast);
     }
 
+    /**
+     * Stores the ML engine answer on the forecast record.
+     *
+     * <p>A null response is a normal failure, not an exception: the
+     * forecast is marked failed with a clear message. A real response is
+     * sanitized for Mongo first (see {@link #sanitizeForMongo}), then read
+     * field by field, with each section copied only when it arrived in the
+     * expected shape. The final status comes from the engine itself, and
+     * anything it does not report stays as failed.
+     */
     @SuppressWarnings("unchecked")
     private void updateForecastWithResults(String forecastId, Map<String, Object> mlResponse) {
         Forecast forecast = forecastRepository.findById(forecastId)
@@ -266,6 +343,15 @@ public class ForecastOrchestrationService {
         forecastRepository.save(forecast);
     }
 
+    /**
+     * Rewrites an ML response so Mongo will accept it as a document.
+     *
+     * <p>The rewrite walks maps and lists recursively and fixes keys only:
+     * dots become underscores and leading dollar signs are stripped, in
+     * line with the rule explained on {@link #sanitizeMongoKey}. Values
+     * pass through untouched apart from that same key treatment on any
+     * maps nested inside them.
+     */
     private Map<String, Object> sanitizeForMongo(Map<String, Object> input) {
         if (input == null) {
             return null;
@@ -313,6 +399,9 @@ public class ForecastOrchestrationService {
         return sanitized;
     }
 
+    // Fingerprints the exact series saved in the snapshot. The hash runs
+    // over the string form of the data, so it identifies this snapshot for
+    // tracing and comparison; it is not a canonical encoding of the rows.
     private String snapshotId(List<List<Object>> data) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
