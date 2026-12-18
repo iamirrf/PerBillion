@@ -436,7 +436,7 @@ public class ForecastOrchestrationService {
 
     public Page<ForecastResponse> getTickerForecasts(String ticker, int page, int size) {
         Page<Forecast> forecasts = forecastRepository.findByTickerOrderByCreatedAtDesc(
-            ticker, PageRequest.of(page, size)
+            ticker.toUpperCase(), PageRequest.of(page, size)
         );
         
         return forecasts.map(this::mapToResponse);
