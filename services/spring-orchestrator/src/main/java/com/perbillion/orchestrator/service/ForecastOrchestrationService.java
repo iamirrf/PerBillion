@@ -412,6 +412,11 @@ public class ForecastOrchestrationService {
         }
     }
 
+    /**
+     * Returns one forecast by id, mapped to the public response shape.
+     *
+     * @throws RuntimeException when no forecast exists with that id
+     */
     public ForecastResponse getForecast(String forecastId) {
         Forecast forecast = forecastRepository.findById(forecastId)
             .orElseThrow(() -> new RuntimeException("Forecast not found: " + forecastId));
@@ -419,6 +424,9 @@ public class ForecastOrchestrationService {
         return mapToResponse(forecast);
     }
 
+    /**
+     * Returns one page of a user's forecasts, newest first.
+     */
     public Page<ForecastResponse> getUserForecasts(UUID userId, int page, int size) {
         Page<Forecast> forecasts = forecastRepository.findByUserIdOrderByCreatedAtDesc(
             userId.toString(), PageRequest.of(page, size)
@@ -427,6 +435,12 @@ public class ForecastOrchestrationService {
         return forecasts.map(this::mapToResponse);
     }
 
+    /**
+     * Returns one page of a user's forecasts for one ticker, newest first.
+     *
+     * <p>The ticker is uppercased before the query, matching the normalised
+     * form tickers are stored in, so a lowercase ticker finds the same page.
+     */
     public Page<ForecastResponse> getUserForecasts(UUID userId, String ticker, int page, int size) {
         Page<Forecast> forecasts = forecastRepository.findByUserIdAndTickerOrderByCreatedAtDesc(
             userId.toString(), ticker.toUpperCase(), PageRequest.of(page, size)
@@ -434,6 +448,11 @@ public class ForecastOrchestrationService {
         return forecasts.map(this::mapToResponse);
     }
 
+    /**
+     * Returns one page of forecasts for one ticker across all users, newest
+     * first. The ticker is uppercased before the query, for the same reason
+     * as the per user lookup above.
+     */
     public Page<ForecastResponse> getTickerForecasts(String ticker, int page, int size) {
         Page<Forecast> forecasts = forecastRepository.findByTickerOrderByCreatedAtDesc(
             ticker.toUpperCase(), PageRequest.of(page, size)
@@ -442,6 +461,9 @@ public class ForecastOrchestrationService {
         return forecasts.map(this::mapToResponse);
     }
 
+    /**
+     * Deletes one forecast by id, through the repository.
+     */
     public void deleteForecast(String forecastId) {
         forecastRepository.deleteById(forecastId);
     }
