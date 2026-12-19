@@ -29,6 +29,10 @@ public class DataFetchService {
     private record CachedSeries(Instant expiresAt, List<List<Object>> points) {}
     private final Map<String, CachedSeries> weeklySeriesCache = new ConcurrentHashMap<>();
 
+    private WebClient alphaVantageClient() {
+        return webClientBuilder.baseUrl(ALPHA_VANTAGE_BASE_URL).build();
+    }
+
     /**
      * Fetch historical stock data from Alpha Vantage
      * Returns weekly adjusted stock prices
@@ -48,7 +52,7 @@ public class DataFetchService {
         }
 
         try {
-            WebClient webClient = webClientBuilder.baseUrl(ALPHA_VANTAGE_BASE_URL).build();
+            WebClient webClient = alphaVantageClient();
             
             // Call Alpha Vantage API for weekly adjusted data
             Map<String, Object> response = webClient.get()
@@ -128,7 +132,7 @@ public class DataFetchService {
         }
 
         try {
-            WebClient webClient = webClientBuilder.baseUrl(ALPHA_VANTAGE_BASE_URL).build();
+            WebClient webClient = alphaVantageClient();
             
             Map<String, Object> response = webClient.get()
                 .uri(uriBuilder -> uriBuilder
@@ -163,7 +167,7 @@ public class DataFetchService {
      */
     public List<Map<String, String>> searchTickers(String keywords) {
         try {
-            WebClient webClient = webClientBuilder.baseUrl(ALPHA_VANTAGE_BASE_URL).build();
+            WebClient webClient = alphaVantageClient();
             
             Map<String, Object> response = webClient.get()
                 .uri(uriBuilder -> uriBuilder
