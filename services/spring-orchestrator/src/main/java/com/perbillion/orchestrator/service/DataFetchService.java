@@ -16,6 +16,13 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Slf4j
+/**
+ * Fetches market data from Alpha Vantage for the forecast pipeline.
+ *
+ * <p>Weekly adjusted series are cached in memory for 24 hours, capped at
+ * 100 tickers, so repeated forecasts for the same ticker reuse one fetch
+ * instead of spending another Alpha Vantage call.</p>
+ */
 public class DataFetchService {
 
     @Value("${alphavantage.api.key}")
@@ -29,6 +36,12 @@ public class DataFetchService {
     private record CachedSeries(Instant expiresAt, List<List<Object>> points) {}
     private final Map<String, CachedSeries> weeklySeriesCache = new ConcurrentHashMap<>();
 
+    /**
+     * Builds the WebClient for Alpha Vantage calls.
+     *
+     * @return a fresh client built from the shared builder and the Alpha
+     *         Vantage base URL, on every call
+     */
     private WebClient alphaVantageClient() {
         return webClientBuilder.baseUrl(ALPHA_VANTAGE_BASE_URL).build();
     }
@@ -106,6 +119,18 @@ public class DataFetchService {
         }
     }
 
+    /**
+     * Filters data points to a date range.
+     *
+     * <p>Each point carries its ISO date as the first element. Both bounds
+     * are inclusive, and a null start or end date leaves that side of the
+     * range open.</p>
+     *
+     * @param points the [date, price] pairs to filter, in their existing order
+     * @param startDate the first date to keep, or null for no lower bound
+     * @param endDate the last date to keep, or null for no upper bound
+     * @return the points whose dates fall inside the range
+     */
     private List<List<Object>> withinRange(List<List<Object>> points, LocalDate startDate, LocalDate endDate) {
         return points.stream().filter(point -> {
             LocalDate date = LocalDate.parse((String) point.get(0));
