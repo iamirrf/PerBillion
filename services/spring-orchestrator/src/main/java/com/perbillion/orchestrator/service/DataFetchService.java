@@ -207,7 +207,11 @@ public class DataFetchService {
 
             if (response != null && response.containsKey("bestMatches")) {
                 List<Map<String, String>> matches = (List<Map<String, String>>) response.get("bestMatches");
+                if (matches == null) {
+                    return new ArrayList<>();
+                }
                 return matches.stream()
+                    .filter(match -> match != null)
                     .map(match -> {
                         Map<String, String> result = new HashMap<>();
                         result.put("ticker", match.get("1. symbol"));
