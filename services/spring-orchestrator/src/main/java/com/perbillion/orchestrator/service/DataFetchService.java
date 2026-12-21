@@ -99,7 +99,13 @@ public class DataFetchService {
                     log.warn("Skipping weekly row {} for {}: no adjusted close", entry.getKey(), ticker);
                     continue;
                 }
-                double price = Double.parseDouble(adjustedClose);
+                double price;
+                try {
+                    price = Double.parseDouble(adjustedClose);
+                } catch (NumberFormatException e) {
+                    log.warn("Skipping weekly row {} for {}: adjusted close is not numeric", entry.getKey(), ticker);
+                    continue;
+                }
                 dataPoints.add(Arrays.asList(entry.getKey(), price));
             }
 
