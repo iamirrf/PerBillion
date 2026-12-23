@@ -358,8 +358,7 @@ public class ForecastOrchestrationService {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : input.entrySet()) {
-            String key = sanitizeMongoKey(entry.getKey());
-            out.put(key, sanitizeForMongoValue(entry.getValue()));
+            putSanitized(out, entry.getKey(), sanitizeForMongoValue(entry.getValue()));
         }
         return out;
     }
@@ -371,8 +370,7 @@ public class ForecastOrchestrationService {
         if (value instanceof Map<?, ?> mapVal) {
             Map<String, Object> converted = new LinkedHashMap<>();
             for (Map.Entry<?, ?> e : mapVal.entrySet()) {
-                String key = sanitizeMongoKey(String.valueOf(e.getKey()));
-                converted.put(key, sanitizeForMongoValue(e.getValue()));
+                putSanitized(converted, String.valueOf(e.getKey()), sanitizeForMongoValue(e.getValue()));
             }
             return converted;
         }
@@ -384,6 +382,30 @@ public class ForecastOrchestrationService {
             return converted;
         }
         return value;
+    }
+
+    /**
+     * Puts one sanitized entry into {@code out}. Two different engine keys
+     * can sanitize to the same Mongo key (for example "a.b" and "a_b"); the
+     * first one keeps the plain key and each later one takes the next free
+     * numeric suffix, with a warning naming both keys, so no field is
+     * silently dropped the way a plain put would drop it.
+     */
+    private void putSanitized(Map<String, Object> out, String originalKey, Object value) {
+        String key = sanitizeMongoKey(originalKey);
+        if (!out.containsKey(key)) {
+            out.put(key, value);
+            return;
+        }
+        int suffix = 2;
+        String candidate = key + "_" + suffix;
+        while (out.containsKey(candidate)) {
+            suffix++;
+            candidate = key + "_" + suffix;
+        }
+        log.warn("Mongo key collision: '{}' sanitizes to '{}', which is already present; storing it as '{}'",
+                originalKey, key, candidate);
+        out.put(candidate, value);
     }
 
     private String sanitizeMongoKey(String key) {
