@@ -25,15 +25,35 @@ import java.util.stream.Collectors;
  */
 public class DataFetchService {
 
+    /** API key for Alpha Vantage, supplied by configuration. */
     @Value("${alphavantage.api.key}")
     private String alphaVantageApiKey;
 
+    /** Shared builder that every Alpha Vantage client is built from. */
     private final WebClient.Builder webClientBuilder;
-    
+
+    /** Base URL for every Alpha Vantage request. */
     private static final String ALPHA_VANTAGE_BASE_URL = "https://www.alphavantage.co";
+
+    /** How long a fetched weekly series stays reusable: 24 hours. */
     private static final long SERIES_CACHE_SECONDS = 24 * 60 * 60;
+
+    /**
+     * Most tickers held in the series cache at once. When a new series
+     * would pass the cap the whole cache is cleared instead of evicting
+     * single entries, which keeps the cache simple and bounded.
+     */
     private static final int SERIES_CACHE_MAX_TICKERS = 100;
+
+    /**
+     * One cached weekly series: the [date, price] points exactly as
+     * parsed, plus the instant after which they must be fetched again.
+     * Date range filtering happens on read, in withinRange, so one
+     * cached series can serve any range.
+     */
     private record CachedSeries(Instant expiresAt, List<List<Object>> points) {}
+
+    /** Weekly series by uppercased ticker symbol. */
     private final Map<String, CachedSeries> weeklySeriesCache = new ConcurrentHashMap<>();
 
     /**
