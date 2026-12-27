@@ -9,6 +9,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import java.time.LocalDate;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -150,7 +151,9 @@ public class DataFetchService {
      *
      * <p>Each point carries its ISO date as the first element. Both bounds
      * are inclusive, and a null start or end date leaves that side of the
-     * range open.</p>
+     * range open. A point whose date cannot be parsed is skipped with a
+     * warning, so one malformed upstream date cannot fail the whole
+     * range.</p>
      *
      * @param points the [date, price] pairs to filter, in their existing order
      * @param startDate the first date to keep, or null for no lower bound
@@ -159,7 +162,13 @@ public class DataFetchService {
      */
     private List<List<Object>> withinRange(List<List<Object>> points, LocalDate startDate, LocalDate endDate) {
         return points.stream().filter(point -> {
-            LocalDate date = LocalDate.parse((String) point.get(0));
+            LocalDate date;
+            try {
+                date = LocalDate.parse((String) point.get(0));
+            } catch (ClassCastException | DateTimeParseException e) {
+                log.warn("Skipping data point with an unparseable date: {}", point.get(0));
+                return false;
+            }
             return (startDate == null || !date.isBefore(startDate)) &&
                    (endDate == null || !date.isAfter(endDate));
         }).collect(Collectors.toList());
