@@ -17,6 +17,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Forecast creation and management endpoints.
+ *
+ * Two creation paths live here. POST /api/v1/forecasts takes a typed,
+ * validated ForecastRequest. POST /api/v1/forecasts/generate takes an
+ * untyped map for callers that want the service to fetch its own data.
+ * Everything else is reads and one delete, all delegated to the
+ * orchestration service.
+ */
 @RestController
 @RequestMapping("/api/v1/forecasts")
 @RequiredArgsConstructor
@@ -37,6 +46,21 @@ public class ForecastController {
         return ResponseEntity.accepted().body(response);
     }
 
+    /**
+     * Simplified forecast creation: the service fetches the data itself.
+     *
+     * The request body is an untyped map with this contract:
+     * ticker (String, required), userId (String, defaults to
+     * "anonymous"), modelType (String, defaults to "auto"), and the
+     * horizon under either forecastHorizon or periods (Integer or a
+     * numeric String, defaults to 12). advancedConfig, when present,
+     * must be a nested map and is passed through untouched.
+     *
+     * The service pulls three years of history ending today for the
+     * ticker, fails the request when that history comes back empty, and
+     * otherwise hands a full ForecastRequest to the orchestration
+     * service. Success is 202 with the pending forecast.
+     */
     @PostMapping("/generate")
     @Operation(summary = "Generate forecast with auto data fetch", description = "Simplified endpoint that fetches data automatically")
     public ResponseEntity<ForecastResponse> generateForecast(@RequestBody Map<String, Object> simpleRequest) {
