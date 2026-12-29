@@ -114,7 +114,15 @@ public class DataFetchService {
 
             for (Map.Entry<String, Map<String, String>> entry : timeSeries.entrySet()) {
                 // Parse the full weekly series once, then apply each forecast's date range.
-                LocalDate.parse(entry.getKey(), formatter);
+                // One row keyed by a malformed date is skipped with a warning, the
+                // same treatment withinRange gives a bad date, instead of failing
+                // the whole fetch through the outer catch.
+                try {
+                    LocalDate.parse(entry.getKey(), formatter);
+                } catch (DateTimeParseException e) {
+                    log.warn("Skipping weekly row for {}: unparseable date {}", ticker, entry.getKey());
+                    continue;
+                }
                 String adjustedClose = entry.getValue().get("5. adjusted close");
                 if (adjustedClose == null || adjustedClose.isBlank()) {
                     log.warn("Skipping weekly row {} for {}: no adjusted close", entry.getKey(), ticker);
