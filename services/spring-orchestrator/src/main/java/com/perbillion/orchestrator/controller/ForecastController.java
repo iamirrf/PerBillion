@@ -9,8 +9,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -64,9 +66,12 @@ public class ForecastController {
     @PostMapping("/generate")
     @Operation(summary = "Generate forecast with auto data fetch", description = "Simplified endpoint that fetches data automatically")
     public ResponseEntity<ForecastResponse> generateForecast(@RequestBody Map<String, Object> simpleRequest) {
-        String ticker = (String) simpleRequest.get("ticker");
-        String userId = (String) simpleRequest.getOrDefault("userId", "anonymous");
-        String modelType = (String) simpleRequest.getOrDefault("modelType", "auto");
+        String ticker = stringField(simpleRequest, "ticker", null);
+        if (ticker == null || ticker.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ticker is required and must be a string");
+        }
+        String userId = stringField(simpleRequest, "userId", "anonymous");
+        String modelType = stringField(simpleRequest, "modelType", "auto");
         
         // Accept both "forecastHorizon" and "periods" field names
         Object periodsObj = simpleRequest.getOrDefault("forecastHorizon", simpleRequest.getOrDefault("periods", 12));
@@ -95,12 +100,34 @@ public class ForecastController {
         
         // Add advanced config if provided
         if (simpleRequest.containsKey("advancedConfig")) {
-            request.setAdvancedConfig((Map<String, Object>) simpleRequest.get("advancedConfig"));
+            Object advancedConfig = simpleRequest.get("advancedConfig");
+            if (!(advancedConfig instanceof Map)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "advancedConfig must be a nested object");
+            }
+            request.setAdvancedConfig((Map<String, Object>) advancedConfig);
         }
         
         ForecastResponse response = orchestrationService.createForecast(request);
         
         return ResponseEntity.accepted().body(response);
+    }
+
+    /**
+     * Reads one string field from the untyped generate request.
+     *
+     * An absent field answers with the default. A field that is
+     * present but not a string is a bad request, named in the error,
+     * instead of a ClassCastException out of a blind cast.
+     */
+    private static String stringField(Map<String, Object> request, String field, String defaultValue) {
+        Object value = request.get(field);
+        if (value == null) {
+            return defaultValue;
+        }
+        if (!(value instanceof String)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, field + " must be a string");
+        }
+        return (String) value;
     }
 
     @GetMapping("/{forecastId}")
