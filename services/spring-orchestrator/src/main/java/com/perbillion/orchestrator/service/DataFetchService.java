@@ -183,10 +183,19 @@ public class DataFetchService {
     }
 
     /**
-     * Validate ticker symbol exists by attempting a quote lookup
-     * 
-     * @param ticker Stock ticker symbol
-     * @return true if ticker is valid and exists
+     * Checks that a ticker is well formed and that Alpha Vantage knows it.
+     *
+     * <p>The symbol is trimmed and uppercased before the shape check, the
+     * same normalisation fetchHistoricalData applies, so lowercase input is
+     * accepted and class shares with a dot or dash suffix (BRK.B, BF-A)
+     * pass. Anything else is rejected locally, without an API call. A well
+     * formed symbol is then confirmed with a quote lookup: a response with
+     * a non-empty Global Quote section means the symbol exists.</p>
+     *
+     * @param ticker the ticker symbol to validate, in any letter case
+     * @return true when the symbol is well formed and a quote comes back
+     *         for it; false for a null or malformed symbol, an unknown
+     *         symbol, or any failure talking to Alpha Vantage
      */
     public boolean validateTicker(String ticker) {
         if (ticker == null) {
@@ -228,10 +237,18 @@ public class DataFetchService {
     }
 
     /**
-     * Search for ticker symbols by company name or partial ticker
-     * 
-     * @param keywords Search keywords
-     * @return List of matching ticker symbols with company names
+     * Searches Alpha Vantage for symbols matching a company name or a
+     * partial ticker.
+     *
+     * <p>Each match is reduced to the four fields the forecast flow
+     * displays: ticker, name, type, and region, read from the numbered
+     * keys of the search response. A response with no matches, and any
+     * failure talking to Alpha Vantage, both answer with an empty list
+     * instead of an error, so callers can treat the two the same way.</p>
+     *
+     * @param keywords the company name or partial ticker to search for
+     * @return the matching symbols with their names, types, and regions;
+     *         an empty list when nothing matches or the lookup fails
      */
     public List<Map<String, String>> searchTickers(String keywords) {
         try {
